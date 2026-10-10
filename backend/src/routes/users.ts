@@ -9,6 +9,13 @@ const PUBLIC = "id, email, name, role, is_active, created_at";
 export const usersRouter = Router();
 usersRouter.use(requireAuth);
 
+usersRouter.get("/lookup", async (_req, res) => {
+  const rows = await query(
+    "SELECT id, email, name, role FROM users WHERE is_active = TRUE ORDER BY name ASC"
+  );
+  res.json({ users: rows });
+});
+
 usersRouter.get("/", requireAdmin, async (req, res) => {
   const { page, limit } = paginationSchema.parse(req.query);
   const rows = await query(

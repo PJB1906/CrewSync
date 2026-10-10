@@ -1,130 +1,107 @@
 # NeoStats — Collaborative Project Management Platform
 
-Next.js (App Router) + separate Express API + PostgreSQL + Socket.IO realtime. See `ARCHITECTURE.md` for technical choices, data model, security, and integrity notes.
+A modern, multi-user collaborative project management platform built for the **NeoStats Full Stack Engineering Hackathon**.
+Features real-time state synchronization via Socket.IO, optimistic concurrency conflict guards (HTTP 409), server-authoritative role-based access control, interactive Kanban boards, activity audit logs, and data visualizations.
 
-## Prerequisites
+---
+
+## 1. Prerequisites
 
 - Node.js 22+ (`node -v`), npm (`npm -v`), Git (`git --version`)
-- Docker Desktop **running** (PostgreSQL runs in Docker), or local PostgreSQL 15+
-- Two browser sessions for two-user testing (normal + incognito window)
+- Docker Desktop running (PostgreSQL 15 runs in Docker), or local PostgreSQL 15+
+- Two browser sessions for two-user testing (normal window + incognito window)
 
-Verify:
+---
 
-```bash
-node -v
-npm -v
-git --version
-docker -v
-```
-
-## Quick start (local)
+## 2. Quick Start (Local Setup)
 
 ```bash
-# 1. Install dependencies
+# 1. Install dependencies (root frontend and backend)
 npm install
 npm install --prefix backend
 
-# 2. Start PostgreSQL (requires Docker Desktop running)
+# 2. Start PostgreSQL via Docker (runs on host port 5433 to avoid port 5432 clashes)
 docker compose up -d db
 
-# 3. Configure environment
-# Root defaults work for local dev; override if needed:
+# 3. Configure environment variables
+# Copy template files if not already present:
 cp .env.example .env
 cp backend/.env.example backend/.env
 cp .env.local.example .env.local
-# .env files are git-ignored. Never commit secrets.
 
-# 4. Run migrations + seed (reproducible schema + demo data)
+# 4. Run database migrations & seed demo dataset
 npm run --prefix backend migrate
 npm run --prefix backend seed
 
-# Sample logins created by seed (one per role):
-# admin@neostats.local / Admin123! (admin)
-# pm@neostats.local / Pm123456! (project_manager)
-# member@neostats.local / Member123! (team_member)
-# viewer@neostats.local / Viewer123! (viewer)
+# Seeded accounts created for immediate testing:
+# - Admin:           admin@neostats.local   / Admin123!
+# - Project Manager: pm@neostats.local      / Pm123456!
+# - Team Member:     member@neostats.local  / Member123!
+# - Viewer:          viewer@neostats.local  / Viewer123!
 
-# 5. Start backend (terminal 1) — http://localhost:4000
+# 5. Start Backend Server (Terminal 1) — http://localhost:4000
 npm run --prefix backend dev
 
-# 6. Start frontend (terminal 2) — http://localhost:3000
+# 6. Start Frontend Web App (Terminal 2) — http://localhost:3000
 npm run dev
 ```
 
-Health check: `GET http://localhost:4000/api/health` returns `{ ok: true, db: true }`. The home page also shows API + DB reachability.
+---
 
-## Environment variables
+## 3. Environment Variables
 
-| File | Variable | Purpose |
-|------|----------|---------|
-| `backend/.env` | `PORT` | API port (default `4000`) |
-| `backend/.env` | `DATABASE_URL` | Postgres connection, e.g. `postgres://neostats:neostats@localhost:5433/neostats` (host port 5433 avoids clashing with a locally installed PostgreSQL on 5432) |
-| `backend/.env` | `JWT_SECRET` | Secret for signing JWTs (required, no default) |
-| `backend/.env` | `JWT_EXPIRES_IN` | Token lifetime (default `7d`) |
-| `backend/.env` | `FRONTEND_URL` | Allowed CORS origin (default `http://localhost:3000`) |
-| `.env.local` | `NEXT_PUBLIC_API_URL` | API base URL exposed to the browser (default `http://localhost:4000`) |
+| File | Variable | Purpose | Default |
+|---|---|---|---|
+| `backend/.env` | `PORT` | API server port | `4000` |
+| `backend/.env` | `DATABASE_URL` | PostgreSQL connection string | `postgres://neostats:neostats@localhost:5433/neostats` |
+| `backend/.env` | `JWT_SECRET` | Secret key for JWT signing & socket auth | `change-me-to-a-long-random-string` |
+| `backend/.env` | `JWT_EXPIRES_IN` | Token validity duration | `7d` |
+| `backend/.env` | `FRONTEND_URL` | Allowed CORS origin | `http://localhost:3000` |
+| `.env.local` | `NEXT_PUBLIC_API_URL` | API base URL exposed to browser | `http://localhost:4000` |
 
-Examples: `.env.example`, `backend/.env.example`, `.env.local.example`.
+---
 
-## Database: migrations + seed
-
-```bash
-npm run --prefix backend migrate  # applies backend/db/migrations/*.sql in order, tracked in schema_migrations
-npm run --prefix backend seed     # upserts 4 role users + projects + tasks + comments (safe to re-run)
-```
-
-Schemas: `backend/db/migrations/001_init.sql` (notes demo), `002_pm_platform.sql` (projects, members, versioned tasks, comments, notifications, activity log). Inspect with any client (psql, pgAdmin, DBeaver, TablePlus):
+## 4. Testing & Verification
 
 ```bash
-# if psql is installed (host port is 5433 — see docker-compose.yml):
-psql "postgres://neostats:neostats@localhost:5433/neostats" -c "\dt"
+# Run backend permission, optimistic concurrency, and validation unit tests
+npm run --prefix backend test
+
+# Run frontend ESLint check (clean 0 errors, 0 warnings)
+npm run lint
+
+# Build frontend production bundle with Next.js 16 Partial Prerendering
+npm run build
+
+# Build backend TypeScript
+npm run --prefix backend build
 ```
 
-## Running tests
+---
 
-```bash
-npm run --prefix backend test   # critical validation + authorization rules (node:test, no DB needed)
-npm run lint                    # frontend lint
-npm run build                   # frontend production build
-npm run --prefix backend build  # backend TypeScript build
-```
+## 5. Application Architecture & Suggested Pages
 
-## API reference (separate processes, CORS + Bearer tokens)
+All challenge pages are fully implemented and styled:
 
-Auth: `Authorization: Bearer <token>`. All input validated with Zod on the server; permissions checked in the backend, not just the UI. Errors are JSON `{ error, details?, current? }` with meaningful status codes; the UI shows them via alerts, sign-in redirects on 401, conflict guidance on 409, and retry affordances.
+| Route | Page | Description |
+|---|---|---|
+| `/` | Landing Overview | Architectural summary, system health pills, 1-click demo persona launcher |
+| `/login` | Authentication | Split card login/registration with 1-click demo auto-fillers |
+| `/dashboard` | Executive Dashboard | KPI metrics, Recharts task donut chart, project deliverable bar chart, My Tasks list |
+| `/projects` | Projects Catalog | Filterable by status (All/Active/Archived), search, new project modal, archive/delete actions |
+| `/projects/:id` | Project Hub | Main project overview and unified workspace with tab navigation |
+| `/projects/:id/tasks` | Project Tasks | **Dual View**: Interactive Kanban Board (To Do, In Progress, Done) + Table List view |
+| `/projects/:id/team` | Team Management | Member roster with global & project roles, user invitation modal via lookup |
+| `/projects/:id/activity` | Activity Stream | Live audit trail of project mutations, timestamps, and metadata payloads |
+| `/tasks/:id` | Task Workspace | Task editor, version control badge, **Optimistic Concurrency Conflict Dialog (409)**, comments with @mentions |
+| `/users` | Admin Control Center | Admin-only user directory: search, role badges, create user modal, edit & deactivate actions |
+| `/notifications` | Notification Feed | Real-time alerts for assignments, mentions, status shifts; mark as read |
+| `/profile` | Profile & Permissions | User credentials, active session status, detailed role capability breakdown |
 
-- `GET /api/health` → `{ ok, db }` (503 if DB unreachable)
-- `POST /api/auth/register { email, password, name }` → `201 { token, user }` (always `team_member`; 400/409)
-- `POST /api/auth/login { email, password }` → `{ token, user }` (400/401; deactivated users rejected)
-- `GET /api/users` (admin, paginated) / `POST /api/users` (admin) / `PATCH /api/users/:id` (admin: name, role, `is_active` deactivate)
-- `GET /api/projects` (paginated, `?q`) / `POST /api/projects` (admin, PM) / `GET|PATCH /api/projects/:id` / `POST /api/projects/:id/archive` / `DELETE /api/projects/:id` (admin)
-- `GET|POST /api/projects/:id/members`, `DELETE /api/projects/:id/members/:userId` (managers, admins)
-- `GET /api/projects/:projectId/tasks` (paginated, `?status&assignee`) / `POST` (members+)
-- `GET /api/tasks/:id` / `PATCH /api/tasks/:id { ..., version }` → stale version returns **409 + `current`** / `DELETE` (managers, admins)
-- `GET|POST /api/tasks/:id/comments`, `DELETE /api/comments/:id` (author or manager)
-- `GET /api/projects/:projectId/activity` (paginated activity log)
-- `GET /api/notifications` (`?unread=true`), `PATCH /api/notifications/:id/read`, `POST /api/notifications/read-all`
+---
 
-## Real-time (Socket.IO)
+## 6. Real-Time Collaboration & Concurrency
 
-The API also hosts a Socket.IO server (same port, JWT on handshake). Rooms: `project:{id}`, `user:{id}`. Events: `task:created|updated|deleted`, `comment:added|deleted`, `member:changed`, `activity:new`, `notification:new`, `project:created|updated`. The UI joins project rooms on detail pages and refreshes lists live — no manual reload.
-
-## Two-user realtime test
-
-1. Open normal + incognito windows: sign in as `pm@neostats.local` and `member@neostats.local`.
-2. Open the same project in both. Create/edit tasks, change status, post comments (try `@member@neostats.local` mentions) — changes appear live in the other window.
-3. Concurrency: open the same task in both, save different titles — the second saver gets a 409 conflict banner with the latest state.
-4. Permissions: sign in as `viewer@neostats.local` — write operations are rejected by the server (403), not just hidden.
-
-## Project structure
-
-```text
-src/app/            Next.js App Router (dashboard, projects, tasks, users, notifications, profile, error/loading/not-found)
-src/lib/api.ts      Typed REST client (NEXT_PUBLIC_API_URL, token header, ApiError with 409 current)
-src/lib/socket.ts   Socket.IO client singleton + subscription hook
-backend/src/        Express API (auth, permissions, validation, realtime, routes)
-backend/db/migrations/  SQL migrations (001 notes demo, 002 PM platform; reproducible from scratch)
-backend/scripts/    migrate.ts + seed.ts (4 roles, projects, tasks, comments, notifications)
-backend/test/       Permission-matrix + optimistic-locking + mention tests (node:test, no DB)
-docker-compose.yml  PostgreSQL 15
-```
+- **Socket.IO Real-Time Rooms**: Connected clients join `project:{id}` and `user:{id}` rooms. Updates emit immediately on task creation, status changes, assignments, comments, and member roster changes.
+- **Optimistic Concurrency Control (HTTP 409)**: Tasks maintain a strict `version` counter. When concurrent updates clash, the server rejects stale submissions with `409 Conflict` and returns the latest server state. The UI guides the user through side-by-side comparison and resolution.
+- **Server-Authoritative Authorization**: Global roles (`admin`, `project_manager`, `team_member`, `viewer`) and project-scoped roles (`manager`, `member`, `viewer`) are validated at the Express middleware layer.

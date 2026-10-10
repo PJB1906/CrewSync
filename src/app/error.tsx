@@ -1,5 +1,7 @@
 "use client";
 
+import { RotateCcw } from "lucide-react";
+
 export default function Error({
   error,
   reset,
@@ -8,15 +10,19 @@ export default function Error({
   reset: () => void;
 }) {
   return (
-    <main className="mx-auto flex max-w-md flex-1 flex-col gap-4 px-8 py-16">
-      <h1 className="text-2xl font-semibold">Something went wrong</h1>
-      <p className="text-sm text-zinc-500">{error.message || "Unexpected error."}</p>
-      <button
-        className="h-11 rounded-full bg-foreground text-background"
-        onClick={() => reset()}
-      >
-        Try again
-      </button>
+    <main className="flex flex-1 items-center justify-center p-8">
+      <div className="w-full max-w-lg">
+        <p className="eyebrow text-danger">Unexpected error</p>
+        <h1 className="mt-3 text-6xl sm:text-7xl">
+          Something <em className="text-accent">broke.</em>
+        </h1>
+        <p className="mt-4 max-w-md break-words border-l-2 border-danger pl-3 font-mono text-xs text-mute">
+          {error.message || "An unexpected application error occurred."}
+        </p>
+        <button onClick={() => reset()} className="btn btn-primary mt-8">
+          <RotateCcw className="h-4 w-4" /> Try again
+        </button>
+      </div>
     </main>
   );
 }

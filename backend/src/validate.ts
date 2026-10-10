@@ -33,6 +33,7 @@ export const updateUserSchema = z.object({
 export const projectSchema = z.object({
   name: z.string().min(1).max(160),
   description: z.string().max(5000).default(""),
+  status: z.enum(["active", "archived"]).optional(),
 });
 
 export const memberSchema = z.object({

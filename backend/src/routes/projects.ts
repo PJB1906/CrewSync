@@ -78,8 +78,8 @@ projectsRouter.patch("/:id", requireProjectAccess("manage"), async (req, res) =>
     return;
   }
   const rows = await query(
-    "UPDATE projects SET name = COALESCE($1, name), description = COALESCE($2, description), updated_at = now() WHERE id = $3 RETURNING *",
-    [parsed.data.name ?? null, parsed.data.description ?? null, req.params.id]
+    "UPDATE projects SET name = COALESCE($1, name), description = COALESCE($2, description), status = COALESCE($3, status), updated_at = now() WHERE id = $4 RETURNING *",
+    [parsed.data.name ?? null, parsed.data.description ?? null, parsed.data.status ?? null, req.params.id]
   );
   if (rows.length === 0) {
     res.status(404).json({ error: "Project not found" });
@@ -118,11 +118,21 @@ projectsRouter.post("/:id/archive", requireProjectAccess("manage"), async (req, 
   res.json({ project });
 });
 
+projectsRouter.post("/:id/unarchive", requireProjectAccess("manage"), async (req, res) => {
+  const project = await setStatus(req.params.id, req.user!.id, "active", "project.unarchived");
+  if (!project) {
+    res.status(404).json({ error: "Project not found" });
+    return;
+  }
+  res.json({ project });
+});
+
 projectsRouter.delete("/:id", requireProjectAccess("manage"), async (req, res) => {
   if (req.user!.role !== "admin") {
     res.status(403).json({ error: "Only Admin can delete projects" });
     return;
   }
+  emitToProject(req.params.id, "project:deleted", { id: req.params.id });
   await query("DELETE FROM projects WHERE id = $1", [req.params.id]);
   res.status(204).send();
 });

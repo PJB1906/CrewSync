@@ -45,7 +45,10 @@ export interface Task {
   description: string;
   status: "todo" | "in_progress" | "done";
   assignee_id: string | null;
+  assignee_name?: string;
+  assignee_email?: string;
   created_by: string | null;
+  creator_name?: string;
   version: number;
   created_at: string;
   updated_at: string;
@@ -161,8 +164,9 @@ export const api = {
       body: JSON.stringify({ title, content }),
     }),
   deleteNote: (id: string) => request<void>(`/api/notes/${id}`, { method: "DELETE" }),
-  // Users (admin)
+  // Users (admin & lookup)
   listUsers: () => request<{ users: User[] }>("/api/users"),
+  lookupUsers: () => request<{ users: User[] }>("/api/users/lookup"),
   createUser: (email: string, password: string, name: string, role: string) =>
     request<{ user: User }>("/api/users", {
       method: "POST",
@@ -178,6 +182,13 @@ export const api = {
       body: JSON.stringify({ name, description }),
     }),
   getProject: (id: string) => request<{ project: Project }>(`/api/projects/${id}`),
+  updateProject: (id: string, patch: { name?: string; description?: string; status?: "active" | "archived" }) =>
+    request<{ project: Project }>(`/api/projects/${id}`, { method: "PATCH", body: JSON.stringify(patch) }),
+  archiveProject: (id: string) =>
+    request<{ project: Project }>(`/api/projects/${id}/archive`, { method: "POST" }),
+  unarchiveProject: (id: string) =>
+    request<{ project: Project }>(`/api/projects/${id}/unarchive`, { method: "POST" }),
+  deleteProject: (id: string) => request<void>(`/api/projects/${id}`, { method: "DELETE" }),
   listMembers: (id: string) => request<{ members: Member[] }>(`/api/projects/${id}/members`),
   addMember: (id: string, user_id: string, project_role: string) =>
     request(`/api/projects/${id}/members`, {

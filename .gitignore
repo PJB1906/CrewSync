@@ -43,3 +43,11 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# local test artifacts & tokens
+*-token.txt
+test-login*.json
+test-*.ps1
+
+# documents
+*.pdf

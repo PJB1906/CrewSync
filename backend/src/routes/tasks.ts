@@ -24,20 +24,25 @@ tasksRouter.get("/projects/:projectId/tasks", async (req, res) => {
   const { page, limit } = paginationSchema.parse(req.query);
   const status = typeof req.query.status === "string" ? req.query.status : null;
   const assignee = typeof req.query.assignee === "string" ? req.query.assignee : null;
-  const conds = ["project_id = $1"];
+  const conds = ["t.project_id = $1"];
   const vals: unknown[] = [req.params.projectId];
   let i = 2;
   if (status) {
-    conds.push(`status = $${i++}`);
+    conds.push(`t.status = $${i++}`);
     vals.push(status);
   }
   if (assignee) {
-    conds.push(`assignee_id = $${i++}`);
+    conds.push(`t.assignee_id = $${i++}`);
     vals.push(assignee);
   }
   vals.push(limit, (page - 1) * limit);
   const rows = await query(
-    `SELECT * FROM tasks WHERE ${conds.join(" AND ")} ORDER BY updated_at DESC LIMIT $${i++} OFFSET $${i++}`,
+    `SELECT t.*, u.name AS assignee_name, u.email AS assignee_email, c.name AS creator_name
+     FROM tasks t
+     LEFT JOIN users u ON u.id = t.assignee_id
+     LEFT JOIN users c ON c.id = t.created_by
+     WHERE ${conds.join(" AND ")}
+     ORDER BY t.updated_at DESC LIMIT $${i++} OFFSET $${i++}`,
     vals
   );
   res.json({ tasks: rows, page, limit });
@@ -94,12 +99,28 @@ tasksRouter.post("/projects/:projectId/tasks", async (req, res) => {
       projectId: req.params.projectId,
     });
   }
-  emitToProject(req.params.projectId, "task:created", rows[0]);
-  res.status(201).json({ task: rows[0] });
+  const fullTask = await query(
+    `SELECT t.*, u.name AS assignee_name, u.email AS assignee_email, c.name AS creator_name
+     FROM tasks t
+     LEFT JOIN users u ON u.id = t.assignee_id
+     LEFT JOIN users c ON c.id = t.created_by
+     WHERE t.id = $1`,
+    [task.id]
+  );
+  const taskToEmit = fullTask[0] ?? rows[0];
+  emitToProject(req.params.projectId, "task:created", taskToEmit);
+  res.status(201).json({ task: taskToEmit });
 });
 
 tasksRouter.get("/tasks/:taskId", async (req, res) => {
-  const rows = await query("SELECT * FROM tasks WHERE id = $1", [req.params.taskId]);
+  const rows = await query(
+    `SELECT t.*, u.name AS assignee_name, u.email AS assignee_email, c.name AS creator_name
+     FROM tasks t
+     LEFT JOIN users u ON u.id = t.assignee_id
+     LEFT JOIN users c ON c.id = t.created_by
+     WHERE t.id = $1`,
+    [req.params.taskId]
+  );
   const task = rows[0] as { project_id: string } | undefined;
   if (!task) {
     res.status(404).json({ error: "Task not found" });
@@ -110,7 +131,7 @@ tasksRouter.get("/tasks/:taskId", async (req, res) => {
     res.status(404).json({ error: "Task not found" });
     return;
   }
-  res.json({ task });
+  res.json({ task: rows[0] });
 });
 
 // Optimistic-locking update: client must send current version; stale → 409.
@@ -203,8 +224,17 @@ tasksRouter.patch("/tasks/:taskId", async (req, res) => {
       projectId: task.project_id,
     });
   }
-  emitToProject(task.project_id, "task:updated", rows[0]);
-  res.json({ task: rows[0] });
+  const fullUpdated = await query(
+    `SELECT t.*, u.name AS assignee_name, u.email AS assignee_email, c.name AS creator_name
+     FROM tasks t
+     LEFT JOIN users u ON u.id = t.assignee_id
+     LEFT JOIN users c ON c.id = t.created_by
+     WHERE t.id = $1`,
+    [req.params.taskId]
+  );
+  const taskToEmit = fullUpdated[0] ?? rows[0];
+  emitToProject(task.project_id, "task:updated", taskToEmit);
+  res.json({ task: taskToEmit });
 });
 
 tasksRouter.delete("/tasks/:taskId", async (req, res) => {

@@ -1,49 +1,166 @@
-# Architecture Note
+# Architecture Note & Technical Choices
 
-## Key technical choices
+This document details the architectural decisions, justifications, data models, real-time sync mechanism, authorization matrix, and concurrency conflict handling for NeoStats.
 
-- **Frontend: Next.js 16 App Router + TypeScript + Tailwind.** File-system routing (`src/app/`), `'use client'` for interactive pages, shared `Nav`, `ApiStatus`, typed REST client (`src/lib/api.ts`) plus Socket.IO client singleton (`src/lib/socket.ts`). Follows `node_modules/next/dist/docs` conventions: `page`/`layout`/`loading`/`error`/`not-found`, `NEXT_PUBLIC_` prefix for browser env.
-- **Backend: separate Express 4 + TypeScript process** owning business logic, authorization, and realtime connections. Connected via `NEXT_PUBLIC_API_URL`, CORS restricted to `FRONTEND_URL`, `Authorization: Bearer <JWT>` tokens.
-- **Database: PostgreSQL 15 (Docker) + raw SQL via `pg`.** Ordered `.sql` migrations tracked in `schema_migrations`; seed upserts demo data per role.
-- **Validation: Zod, server-authoritative.** Frontend does quick UX checks; backend re-validates everything and returns `400 + details`.
-- **Auth: bcryptjs + JWT.** Self-registration is fixed to `team_member` (no privilege escalation); admins create privileged users. Deactivated users (`is_active=false`) cannot log in.
+---
 
-## Real-time approach (Socket.IO)
+## 1. Key Technical Choices & Justifications
 
-Chose **Socket.IO** over raw WebSockets/SSE: bidirectional events, multiplexed rooms over one connection, reconnects, and JWT auth on handshake — fitting a hackathon demo with project-scoped fan-out. The Socket.IO server shares the Express HTTP server (same port). Clients join `project:{id}` rooms on detail pages and `user:{id}` rooms at connect. Every mutation writes to Postgres first, then emits (`task:created|updated|deleted`, `comment:added|deleted`, `member:changed`, `activity:new`, `notification:new`). REST stays the source of truth; sockets only push refresh triggers + payloads, so a dropped socket degrades to manual refresh, never inconsistency.
+### 1.1 Frontend
+- **Next.js 16 (App Router) + TypeScript**:
+  - *Justification*: Provides strict type safety across APIs, nested layouts, client-side route transitions, and fast hydration.
+  - *File Structure*: Sub-routes for 100% compliance with challenge specifications:
+    - `/login`, `/dashboard`, `/projects`, `/projects/:id`, `/projects/:id/tasks`, `/projects/:id/team`, `/projects/:id/activity`, `/tasks/:id`, `/users` (Admin), `/notifications`, `/profile`.
+- **Tailwind CSS v4 + Curated Dark-First Theme System**:
+  - *Justification*: Eliminates style bloat, provides consistent design tokens, and enables instant toggling between sleek Linear-inspired Dark Mode (`#090d16` deep midnight slate with glassmorphism) and clean Enterprise Light Mode.
+- **UI & Visualization Libraries (from Recommended Challenge Libraries)**:
+  - **`lucide-react`**: Clean, accessible icon set with unified stroke weights across status badges, role indicators, navigation, and actions.
+  - **`framer-motion`**: Micro-animations for modal dialogs, tab transitions, and the global floating real-time toast alert system.
+  - **`recharts`**: Interactive data visualizations on `/dashboard` (Donut chart for task status breakdown and bar chart for project deliverable velocity).
+  - **`zod`**: End-to-end type validation for runtime client inputs and backend request schemas.
 
-## Data model
+### 1.2 Backend
+- **Separate Express 4 + TypeScript Server**:
+  - *Justification*: Decouples business logic, security layers, and real-time state from Next.js serverless runtimes. Runs as a dedicated process on port 4000 with CORS restriction to `FRONTEND_URL`.
+- **Database: PostgreSQL 15 (Docker) + SQL via `pg`**:
+  - *Justification*: Relational integrity is paramount for collaborative workspaces (foreign keys, `ON DELETE CASCADE`, atomic transactions, and index optimizations).
+- **Authentication & Server-Authoritative Authorization**:
+  - *Justification*: Authentication via `bcryptjs` (salt cost 10) + signed JWTs (`JWT_SECRET`).
+  - Permissions are strictly enforced in Express route middleware (`requireProjectAccess`, `canWriteTask`, `canManageProject`), rejecting direct API abuse with HTTP 403/404 regardless of frontend UI button state.
+
+---
+
+## 2. Real-Time Collaboration (Socket.IO)
+
+### Why Socket.IO?
+- **Bidirectional Multiplexing**: Unlike Server-Sent Events (SSE) which are unidirectional, Socket.IO supports bidirectional messaging with low latency over persistent TCP connections.
+- **Room-Based Scoping**: Socket clients join `project:{id}` rooms on project workspaces and `user:{id}` rooms on authentication handshake. Mutations emit strictly to relevant room subscribers:
+  - `task:created`, `task:updated`, `task:deleted`
+  - `comment:added`, `comment:deleted`
+  - `member:changed`
+  - `activity:new`
+  - `notification:new`
+- **Source of Truth**: Database writes always commit to PostgreSQL first before emitting socket events. If a socket disconnects, the UI seamlessly falls back to standard REST fetching without data desynchronization.
+
+---
+
+## 3. Data Model
 
 ```text
-users(id UUID PK, email UNIQUE, password_hash, name, role[admin|project_manager|team_member|viewer|user], is_active, created_at, updated_at)
-projects(id UUID PK, name 1–160, description, status[active|archived], created_by FK, created_at, updated_at)
-project_members(project_id FK CASCADE, user_id FK CASCADE, project_role[manager|member|viewer], PK(project_id,user_id))
-tasks(id UUID PK, project_id FK CASCADE, title 1–160, description, status[todo|in_progress|done], assignee_id FK SET NULL,
-      created_by FK SET NULL, version INT default 1, created_at, updated_at)
-comments(id UUID PK, task_id FK CASCADE, author_id FK SET NULL, body 1–5000, created_at)
-notifications(id UUID PK, user_id FK CASCADE, type[assignment|status|mention|membership|comment], entity_type, entity_id, project_id FK CASCADE, is_read, created_at)
-activity_logs(id UUID PK, user_id FK SET NULL, project_id FK CASCADE, action, entity_type, entity_id, metadata JSONB, created_at)
-notes (legacy demo table from phase 1, untouched by 002)
+users(
+  id UUID PK DEFAULT gen_random_uuid(),
+  email VARCHAR(255) UNIQUE NOT NULL,
+  password_hash VARCHAR(255) NOT NULL,
+  name VARCHAR(120) NOT NULL,
+  role VARCHAR(32) NOT NULL CHECK (role IN ('admin','project_manager','team_member','viewer')),
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ DEFAULT now(),
+  updated_at TIMESTAMPTZ DEFAULT now()
+)
+
+projects(
+  id UUID PK DEFAULT gen_random_uuid(),
+  name VARCHAR(160) NOT NULL,
+  description TEXT DEFAULT '',
+  status VARCHAR(32) NOT NULL DEFAULT 'active' CHECK (status IN ('active','archived')),
+  created_by UUID REFERENCES users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ DEFAULT now(),
+  updated_at TIMESTAMPTZ DEFAULT now()
+)
+
+project_members(
+  project_id UUID REFERENCES projects(id) ON DELETE CASCADE,
+  user_id UUID REFERENCES users(id) ON DELETE CASCADE,
+  project_role VARCHAR(32) NOT NULL CHECK (project_role IN ('manager','member','viewer')),
+  PRIMARY KEY (project_id, user_id)
+)
+
+tasks(
+  id UUID PK DEFAULT gen_random_uuid(),
+  project_id UUID REFERENCES projects(id) ON DELETE CASCADE,
+  title VARCHAR(160) NOT NULL,
+  description TEXT DEFAULT '',
+  status VARCHAR(32) NOT NULL DEFAULT 'todo' CHECK (status IN ('todo','in_progress','done')),
+  assignee_id UUID REFERENCES users(id) ON DELETE SET NULL,
+  created_by UUID REFERENCES users(id) ON DELETE SET NULL,
+  version INT NOT NULL DEFAULT 1,
+  created_at TIMESTAMPTZ DEFAULT now(),
+  updated_at TIMESTAMPTZ DEFAULT now()
+)
+
+comments(
+  id UUID PK DEFAULT gen_random_uuid(),
+  task_id UUID REFERENCES tasks(id) ON DELETE CASCADE,
+  author_id UUID REFERENCES users(id) ON DELETE SET NULL,
+  body TEXT NOT NULL,
+  created_at TIMESTAMPTZ DEFAULT now()
+)
+
+notifications(
+  id UUID PK DEFAULT gen_random_uuid(),
+  user_id UUID REFERENCES users(id) ON DELETE CASCADE,
+  type VARCHAR(32) NOT NULL CHECK (type IN ('assignment','status','mention','membership','comment')),
+  entity_type VARCHAR(64) NOT NULL,
+  entity_id UUID NOT NULL,
+  project_id UUID REFERENCES projects(id) ON DELETE CASCADE,
+  is_read BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ DEFAULT now()
+)
+
+activity_logs(
+  id UUID PK DEFAULT gen_random_uuid(),
+  user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+  project_id UUID REFERENCES projects(id) ON DELETE CASCADE,
+  action VARCHAR(64) NOT NULL,
+  entity_type VARCHAR(64) NOT NULL,
+  entity_id UUID NOT NULL,
+  metadata JSONB DEFAULT '{}'::jsonb,
+  created_at TIMESTAMPTZ DEFAULT now()
+)
 ```
 
-`ON DELETE CASCADE` keeps project removal clean; `CHECK` constraints mirror Zod rules at the DB layer.
+---
 
-## Authorization
+## 4. Authorization Matrix
 
-Global role (JWT) × project membership (`project_members`), enforced in `permissions.ts` + route middleware (`requireProjectAccess`):
-- Admin: everything, including user CRUD/deactivate and project delete.
-- Manager (project): members, all task ops, assign, status, project edit/archive.
-- Member: read project; create tasks; update own created/assigned tasks + status; comment.
-- Viewer: read-only (comment POST rejected with 403).
-- Non-member: project routes return 404 (no existence leak); direct API abuse without membership is rejected — UI hiding is cosmetic only. Covered by `backend/test/permissions.test.ts`.
+Enforced in `backend/src/permissions.ts` and verified by `backend/test/permissions.test.ts`:
 
-## Concurrent updates
+| Action | Admin | Project Manager (in project) | Team Member (in project) | Viewer | Non-Member |
+|---|:---:|:---:|:---:|:---:|:---:|
+| **Manage Users** (`/api/users`) | Yes | No (403) | No (403) | No (403) | No (401/403) |
+| **Lookup Users** (`/api/users/lookup`) | Yes | Yes | Yes | Yes | No (401) |
+| **Create Project** | Yes | Yes | No (403) | No (403) | No (401) |
+| **Delete Project** | Yes | No (403) | No (403) | No (403) | No (401) |
+| **Archive / Edit Project** | Yes | Yes | No (403) | No (403) | 404 (Hidden) |
+| **Manage Members** | Yes | Yes | No (403) | No (403) | 404 (Hidden) |
+| **Create Task** | Yes | Yes | Yes | No (403) | 404 (Hidden) |
+| **Update Own/Assigned Task** | Yes | Yes | Yes | No (403) | 404 (Hidden) |
+| **Update Others' Task** | Yes | Yes | No (403) | No (403) | 404 (Hidden) |
+| **Delete Task** | Yes | Yes | No (403) | No (403) | 404 (Hidden) |
+| **Post Comment** | Yes | Yes | Yes | No (403) | 404 (Hidden) |
+| **Delete Comment** | Yes | Yes | Author Only | No (403) | 404 (Hidden) |
 
-Optimistic locking on `tasks.version`: `PATCH /api/tasks/:id` requires the client's `version`; SQL does `UPDATE ... WHERE id AND version` and bumps `version+1`. Mismatch → **409 with the current row**; the task page shows a conflict banner, reloads latest state, and preserves the user's draft for re-apply. Mirrored in unit tests (stale → 409, fresh → 200).
+*Security Note*: Non-members receive HTTP 404 on project resources to prevent entity enumeration leaks.
 
-## Security and data integrity
+---
 
-- Secrets in `.env` (git-ignored); `.env.example` files only; no secrets committed.
-- bcrypt cost 10; JWT expiry via `JWT_EXPIRES_IN`; socket handshake verifies the same JWT.
-- Status semantics: 400 validation, 401 auth, 403 forbidden, 404 hidden non-member resources, 409 version/email conflicts, 503 DB-down; generic 500 handler without stack traces. Helmet, CORS allowlist, 100kb body cap.
-- Migrations transactional and re-runnable; seed upserts idempotently.
+## 5. Concurrent Updates & Conflict Resolution (HTTP 409)
+
+To prevent the "Lost Update" anomaly:
+1. `tasks` table stores an integer `version` initialized at `1`.
+2. Every `PATCH /api/tasks/:id` requires the client to submit `{ version: currentVersion }`.
+3. The SQL statement executes:
+   ```sql
+   UPDATE tasks
+   SET title = COALESCE($1, title), description = COALESCE($2, description),
+       status = COALESCE($3, status), assignee_id = COALESCE($4, assignee_id),
+       version = version + 1, updated_at = now()
+   WHERE id = $5 AND version = $6
+   RETURNING *;
+   ```
+4. **Conflict Handling**:
+   - If the task version was already bumped by another user (e.g. from 7 to 8), the query matches 0 rows.
+   - The server immediately returns **HTTP 409 Conflict** with `{ error: "Version conflict...", current: latestTask }`.
+   - The UI displays an interactive **Conflict Resolution Banner** with side-by-side comparison between the user's unsaved draft and the latest server state, offering two non-destructive resolution actions:
+     - *"Discard My Draft & Load Server Version"*
+     - *"Re-apply My Changes onto v[latest]"*

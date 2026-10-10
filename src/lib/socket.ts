@@ -32,7 +32,6 @@ export function useSocketEvents(
     if (!s) return;
     handler(s);
     // Socket subscription established on mount.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     setReady(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);

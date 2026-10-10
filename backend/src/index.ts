@@ -36,7 +36,6 @@ app.use((_req, res) => {
 });
 
 // Central error handler — never leak stack traces to clients.
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   console.error(err);
   res.status(500).json({ error: "Internal server error" });
