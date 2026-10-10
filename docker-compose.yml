@@ -1,0 +1,16 @@
+services:
+  db:
+    image: postgres:15
+    container_name: neostats-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: neostats
+      POSTGRES_PASSWORD: neostats
+      POSTGRES_DB: neostats
+    ports:
+      - "5432:5432"
+    volumes:
+      - neostats-pgdata:/var/lib/postgresql/data
+
+volumes:
+  neostats-pgdata:
