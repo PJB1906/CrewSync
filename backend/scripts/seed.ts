@@ -14,6 +14,8 @@ const SAMPLE_USERS = [
 ];
 
 async function main() {
+  // Idempotent: wipe demo projects first (cascades members/tasks/comments/notifications/activity).
+  await pool.query("DELETE FROM projects WHERE name IN ('Website Redesign', 'Mobile Launch')");
   const ids: Record<string, string> = {};
   for (const u of SAMPLE_USERS) {
     const hash = await bcrypt.hash(u.password, 10);
@@ -31,14 +33,10 @@ async function main() {
     `INSERT INTO projects (name, description, created_by) VALUES
       ('Website Redesign', 'Marketing site overhaul with realtime collaboration demo.', $1),
       ('Mobile Launch', 'Release checklist for the mobile app.', $1)
-     ON CONFLICT DO NOTHING RETURNING id, name`,
+     RETURNING id, name`,
     [ids["admin@neostats.local"]]
   );
-  let projects = prows;
-  if (projects.length === 0) {
-    const all = await pool.query("SELECT id, name FROM projects ORDER BY created_at LIMIT 2");
-    projects = all.rows;
-  }
+  const projects = prows;
   const website = projects.find((p: { name: string }) => p.name === "Website Redesign") ?? projects[0];
 
   const memberships: Array<[string, string]> = [
@@ -81,8 +79,8 @@ async function main() {
   );
   await pool.query(
     `INSERT INTO activity_logs (user_id, project_id, action, entity_type, entity_id, metadata)
-     VALUES ($1, $2, 'project.created', 'project', $2, '{}')`,
-    [ids["admin@neostats.local"], website.id]
+     VALUES ($1, $2, 'project.created', 'project', $3, '{}')`,
+    [ids["admin@neostats.local"], website.id, website.id]
   );
 
   console.log("Seed complete. Logins:");

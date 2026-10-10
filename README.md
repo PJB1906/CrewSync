@@ -58,7 +58,7 @@ Health check: `GET http://localhost:4000/api/health` returns `{ ok: true, db: tr
 | File | Variable | Purpose |
 |------|----------|---------|
 | `backend/.env` | `PORT` | API port (default `4000`) |
-| `backend/.env` | `DATABASE_URL` | Postgres connection, e.g. `postgres://neostats:neostats@localhost:5432/neostats` |
+| `backend/.env` | `DATABASE_URL` | Postgres connection, e.g. `postgres://neostats:neostats@localhost:5433/neostats` (host port 5433 avoids clashing with a locally installed PostgreSQL on 5432) |
 | `backend/.env` | `JWT_SECRET` | Secret for signing JWTs (required, no default) |
 | `backend/.env` | `JWT_EXPIRES_IN` | Token lifetime (default `7d`) |
 | `backend/.env` | `FRONTEND_URL` | Allowed CORS origin (default `http://localhost:3000`) |
@@ -76,8 +76,8 @@ npm run --prefix backend seed     # upserts 4 role users + projects + tasks + co
 Schemas: `backend/db/migrations/001_init.sql` (notes demo), `002_pm_platform.sql` (projects, members, versioned tasks, comments, notifications, activity log). Inspect with any client (psql, pgAdmin, DBeaver, TablePlus):
 
 ```bash
-# if psql is installed:
-psql "postgres://neostats:neostats@localhost:5432/neostats" -c "\dt"
+# if psql is installed (host port is 5433 — see docker-compose.yml):
+psql "postgres://neostats:neostats@localhost:5433/neostats" -c "\dt"
 ```
 
 ## Running tests
