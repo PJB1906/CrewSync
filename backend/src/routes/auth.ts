@@ -9,8 +9,11 @@ interface UserRow {
   email: string;
   password_hash: string;
   name: string;
-  role: "user" | "admin";
+  role: string;
+  is_active: boolean;
 }
+
+const PUBLIC = "id, email, name, role, is_active, created_at";
 
 export const authRouter = Router();
 
@@ -20,6 +23,7 @@ authRouter.post("/register", async (req, res) => {
     res.status(400).json({ error: "Invalid input", details: parsed.error.flatten() });
     return;
   }
+  // Self-registration never grants admin: fixed to team_member.
   const { email, password, name } = parsed.data;
   const existing = await query<UserRow>("SELECT id FROM users WHERE email = $1", [email.toLowerCase()]);
   if (existing.length > 0) {
@@ -28,12 +32,13 @@ authRouter.post("/register", async (req, res) => {
   }
   const hash = await bcrypt.hash(password, 10);
   const rows = await query<UserRow>(
-    "INSERT INTO users (email, password_hash, name) VALUES ($1, $2, $3) RETURNING id, email, name, role",
+    `INSERT INTO users (email, password_hash, name, role) VALUES ($1, $2, $3, 'team_member')
+     RETURNING ${PUBLIC}`,
     [email.toLowerCase(), hash, name]
   );
   const user = rows[0];
-  const token = signToken({ id: user.id, email: user.email, role: user.role });
-  res.status(201).json({ token, user: { id: user.id, email: user.email, name: user.name, role: user.role } });
+  const token = signToken({ id: user.id, email: user.email, role: user.role as never });
+  res.status(201).json({ token, user });
 });
 
 authRouter.post("/login", async (req, res) => {
@@ -45,7 +50,7 @@ authRouter.post("/login", async (req, res) => {
   const { email, password } = parsed.data;
   const rows = await query<UserRow>("SELECT * FROM users WHERE email = $1", [email.toLowerCase()]);
   const user = rows[0];
-  if (!user) {
+  if (!user || user.is_active === false) {
     res.status(401).json({ error: "Invalid email or password" });
     return;
   }
@@ -54,6 +59,9 @@ authRouter.post("/login", async (req, res) => {
     res.status(401).json({ error: "Invalid email or password" });
     return;
   }
-  const token = signToken({ id: user.id, email: user.email, role: user.role });
-  res.json({ token, user: { id: user.id, email: user.email, name: user.name, role: user.role } });
+  const token = signToken({ id: user.id, email: user.email, role: user.role as never });
+  res.json({
+    token,
+    user: { id: user.id, email: user.email, name: user.name, role: user.role, is_active: user.is_active },
+  });
 });
