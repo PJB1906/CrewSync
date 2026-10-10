@@ -1,32 +1,34 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ApiError, api, clearSession, getSessionUser, type Note } from "@/lib/api";
+import { ApiError, api, getSessionUser, type Project } from "@/lib/api";
+import { getSocket } from "@/lib/socket";
 
 export default function DashboardPage() {
   const router = useRouter();
-  const [notes, setNotes] = useState<Note[]>([]);
-  const [title, setTitle] = useState("");
-  const [content, setContent] = useState("");
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [unread, setUnread] = useState(0);
   const [status, setStatus] = useState<"loading" | "ready" | "unauthorized" | "error">("loading");
   const [message, setMessage] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     await Promise.resolve();
-    if (typeof window !== "undefined" && !getSessionUser() && !localStorage.getItem("neostats_token")) {
+    if (typeof window !== "undefined" && !localStorage.getItem("neostats_token")) {
       setStatus("unauthorized");
       return;
     }
     try {
-      const res = await api.listNotes();
-      setNotes(res.notes);
+      const [p, n] = await Promise.all([api.listProjects(), api.listNotifications()]);
+      setProjects(p.projects);
+      setUnread(n.unread);
       setStatus("ready");
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) setStatus("unauthorized");
       else {
         setStatus("error");
-        setMessage(err instanceof Error ? err.message : "Failed to load notes.");
+        setMessage(err instanceof Error ? err.message : "Failed to load.");
       }
     }
   }, []);
@@ -37,38 +39,27 @@ export default function DashboardPage() {
     void load();
   }, [load]);
 
-  async function create(e: React.FormEvent) {
-    e.preventDefault();
-    setMessage(null);
-    if (title.trim().length === 0 || title.length > 120)
-      return setMessage("Title is required (1–120 characters).");
-    if (content.length > 5000) return setMessage("Content must be under 5000 characters.");
-    try {
-      const res = await api.createNote(title.trim(), content);
-      setNotes((n) => [res.note, ...n]);
-      setTitle("");
-      setContent("");
-    } catch (err) {
-      setMessage(err instanceof Error ? err.message : "Create failed.");
-    }
-  }
+  useEffect(() => {
+    const s = getSocket();
+    if (!s) return;
+    const refresh = () => void load();
+    s.on("task:created", refresh);
+    s.on("task:updated", refresh);
+    s.on("task:deleted", refresh);
+    s.on("notification:new", refresh);
+    return () => {
+      s.off("task:created", refresh);
+      s.off("task:updated", refresh);
+      s.off("task:deleted", refresh);
+      s.off("notification:new", refresh);
+    };
+  }, [load]);
 
-  async function remove(id: string) {
-    setMessage(null);
-    try {
-      await api.deleteNote(id);
-      setNotes((n) => n.filter((x) => x.id !== id));
-    } catch (err) {
-      setMessage(err instanceof Error ? err.message : "Delete failed.");
-    }
-  }
-
-  if (status === "loading") return <main className="p-8">Loading notes…</main>;
+  if (status === "loading") return <main className="p-8">Loading dashboard…</main>;
   if (status === "unauthorized")
     return (
       <main className="mx-auto flex max-w-md flex-col gap-4 p-8">
         <h1 className="text-2xl font-semibold">Sign-in required</h1>
-        <p className="text-sm text-zinc-500">Your session is missing or expired.</p>
         <button
           className="h-11 rounded-full bg-foreground text-background"
           onClick={() => router.push("/login")}
@@ -82,78 +73,35 @@ export default function DashboardPage() {
 
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-8 py-12">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-semibold">Dashboard</h1>
-          <p className="text-sm text-zinc-500">
-            {user ? `${user.name} (${user.email}, ${user.role})` : ""}
-          </p>
-        </div>
-        <button
-          className="rounded-full border px-4 py-2 text-sm"
-          onClick={() => {
-            clearSession();
-            router.push("/login");
-          }}
-        >
-          Sign out
-        </button>
+      <div>
+        <h1 className="text-3xl font-semibold">Dashboard</h1>
+        <p className="text-sm text-zinc-500">
+          {user ? `${user.name} (${user.email}, ${user.role})` : ""} ·{" "}
+          <Link className="underline" href="/notifications">
+            {unread} unread notifications
+          </Link>
+        </p>
       </div>
-
-      <form onSubmit={create} className="flex flex-col gap-3 rounded-xl border p-5">
-        <h2 className="font-semibold">New note</h2>
-        <input
-          className="h-11 rounded-lg border px-3"
-          placeholder="Title (1–120 chars)"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-        />
-        <textarea
-          className="rounded-lg border p-3"
-          rows={3}
-          placeholder="Content (optional, max 5000 chars)"
-          value={content}
-          onChange={(e) => setContent(e.target.value)}
-        />
-        <button type="submit" className="h-11 rounded-full bg-foreground text-background">
-          Add note
-        </button>
-      </form>
-
       {message && (
         <p role="alert" className="rounded-lg bg-amber-100 px-4 py-3 text-sm text-amber-900">
-          {message}
+          {message} <button className="underline" onClick={() => void load()}>Retry</button>
         </p>
       )}
-      {status === "error" && (
-        <button className="underline text-sm" onClick={load}>
-          Retry loading
-        </button>
-      )}
-
+      <div className="flex gap-3 text-sm">
+        <Link className="rounded-full border px-4 py-2" href="/projects">All projects</Link>
+        {user?.role === "admin" && <Link className="rounded-full border px-4 py-2" href="/users">Manage users</Link>}
+      </div>
       <ul className="flex flex-col gap-3">
-        {notes.map((n) => (
-          <li key={n.id} className="rounded-xl border p-4">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <p className="font-medium">{n.title}</p>
-                {n.content && <p className="mt-1 text-sm text-zinc-600">{n.content}</p>}
-                <p className="mt-2 text-xs text-zinc-400">
-                  {new Date(n.created_at).toLocaleString()}
-                </p>
-              </div>
-              <button
-                className="rounded-full border px-3 py-1 text-sm"
-                onClick={() => remove(n.id)}
-                aria-label={`Delete ${n.title}`}
-              >
-                Delete
-              </button>
-            </div>
+        {projects.map((p) => (
+          <li key={p.id} className="rounded-xl border p-4">
+            <Link href={`/projects/${p.id}`} className="font-medium underline">
+              {p.name}
+            </Link>
+            <p className="text-sm text-zinc-500">{p.description} · {p.status}</p>
           </li>
         ))}
-        {notes.length === 0 && status === "ready" && (
-          <li className="text-sm text-zinc-500">No notes yet — create the first one above.</li>
+        {projects.length === 0 && status === "ready" && (
+          <li className="text-sm text-zinc-500">No projects yet.</li>
         )}
       </ul>
     </main>

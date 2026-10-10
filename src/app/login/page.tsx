@@ -40,8 +40,9 @@ export default function LoginPage() {
       <div>
         <h1 className="text-3xl font-semibold">{mode === "login" ? "Sign in" : "Create account"}</h1>
         <p className="mt-2 text-sm text-zinc-500">
-          Sample logins: <code>admin@neostats.local / Admin123!</code> and{" "}
-          <code>user@neostats.local / User1234!</code>
+          Sample logins: <code>admin@neostats.local / Admin123!</code>,{" "}
+          <code>pm@neostats.local / Pm123456!</code>, <code>member@neostats.local / Member123!</code>,{" "}
+          <code>viewer@neostats.local / Viewer123!</code>
         </p>
       </div>
       <form onSubmit={onSubmit} className="flex flex-col gap-4">
