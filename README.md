@@ -1,6 +1,6 @@
-# NeoStats — Full-Stack Hackathon Build
+# NeoStats — Collaborative Project Management Platform
 
-Next.js (App Router) + separate Express API + PostgreSQL. See `ARCHITECTURE.md` for technical choices, data model, security, and integrity notes.
+Next.js (App Router) + separate Express API + PostgreSQL + Socket.IO realtime. See `ARCHITECTURE.md` for technical choices, data model, security, and integrity notes.
 
 ## Prerequisites
 
@@ -38,9 +38,11 @@ cp .env.local.example .env.local
 npm run --prefix backend migrate
 npm run --prefix backend seed
 
-# Sample logins created by seed:
-# admin@neostats.local / Admin123!
-# user@neostats.local / User1234!
+# Sample logins created by seed (one per role):
+# admin@neostats.local / Admin123! (admin)
+# pm@neostats.local / Pm123456! (project_manager)
+# member@neostats.local / Member123! (team_member)
+# viewer@neostats.local / Viewer123! (viewer)
 
 # 5. Start backend (terminal 1) — http://localhost:4000
 npm run --prefix backend dev
@@ -68,10 +70,10 @@ Examples: `.env.example`, `backend/.env.example`, `.env.local.example`.
 
 ```bash
 npm run --prefix backend migrate  # applies backend/db/migrations/*.sql in order, tracked in schema_migrations
-npm run --prefix backend seed     # upserts sample users + notes (safe to re-run)
+npm run --prefix backend seed     # upserts 4 role users + projects + tasks + comments (safe to re-run)
 ```
 
-Schema: `backend/db/migrations/001_init.sql`. Inspect with any client (psql, pgAdmin, DBeaver, TablePlus):
+Schemas: `backend/db/migrations/001_init.sql` (notes demo), `002_pm_platform.sql` (projects, members, versioned tasks, comments, notifications, activity log). Inspect with any client (psql, pgAdmin, DBeaver, TablePlus):
 
 ```bash
 # if psql is installed:
@@ -89,29 +91,40 @@ npm run --prefix backend build  # backend TypeScript build
 
 ## API reference (separate processes, CORS + Bearer tokens)
 
+Auth: `Authorization: Bearer <token>`. All input validated with Zod on the server; permissions checked in the backend, not just the UI. Errors are JSON `{ error, details?, current? }` with meaningful status codes; the UI shows them via alerts, sign-in redirects on 401, conflict guidance on 409, and retry affordances.
+
 - `GET /api/health` → `{ ok, db }` (503 if DB unreachable)
-- `POST /api/auth/register { email, password, name }` → `201 { token, user }` (400 validation, 409 duplicate)
-- `POST /api/auth/login { email, password }` → `{ token, user }` (400/401)
-- `GET /api/notes` (auth) → `{ notes }` (users see own; admin sees all)
-- `POST /api/notes { title, content }` (auth) → `201 { note }` (400 validation)
-- `DELETE /api/notes/:id` (auth) → `204` (403 not owner, 404 missing)
+- `POST /api/auth/register { email, password, name }` → `201 { token, user }` (always `team_member`; 400/409)
+- `POST /api/auth/login { email, password }` → `{ token, user }` (400/401; deactivated users rejected)
+- `GET /api/users` (admin, paginated) / `POST /api/users` (admin) / `PATCH /api/users/:id` (admin: name, role, `is_active` deactivate)
+- `GET /api/projects` (paginated, `?q`) / `POST /api/projects` (admin, PM) / `GET|PATCH /api/projects/:id` / `POST /api/projects/:id/archive` / `DELETE /api/projects/:id` (admin)
+- `GET|POST /api/projects/:id/members`, `DELETE /api/projects/:id/members/:userId` (managers, admins)
+- `GET /api/projects/:projectId/tasks` (paginated, `?status&assignee`) / `POST` (members+)
+- `GET /api/tasks/:id` / `PATCH /api/tasks/:id { ..., version }` → stale version returns **409 + `current`** / `DELETE` (managers, admins)
+- `GET|POST /api/tasks/:id/comments`, `DELETE /api/comments/:id` (author or manager)
+- `GET /api/projects/:projectId/activity` (paginated activity log)
+- `GET /api/notifications` (`?unread=true`), `PATCH /api/notifications/:id/read`, `POST /api/notifications/read-all`
 
-Auth: `Authorization: Bearer <token>`. All input validated with Zod on the server; permissions checked in the backend, not just the UI. Errors are JSON `{ error, details? }` with meaningful status codes; the UI shows them via alerts, sign-in redirects on 401, and retry affordances.
+## Real-time (Socket.IO)
 
-## Two-user test
+The API also hosts a Socket.IO server (same port, JWT on handshake). Rooms: `project:{id}`, `user:{id}`. Events: `task:created|updated|deleted`, `comment:added|deleted`, `member:changed`, `activity:new`, `notification:new`, `project:created|updated`. The UI joins project rooms on detail pages and refreshes lists live — no manual reload.
 
-1. Open normal + incognito windows.
-2. Sign in as `admin@neostats.local` in one, `user@neostats.local` in the other.
-3. Create notes in each; confirm users only see/delete their own while admin sees all.
+## Two-user realtime test
+
+1. Open normal + incognito windows: sign in as `pm@neostats.local` and `member@neostats.local`.
+2. Open the same project in both. Create/edit tasks, change status, post comments (try `@member@neostats.local` mentions) — changes appear live in the other window.
+3. Concurrency: open the same task in both, save different titles — the second saver gets a 409 conflict banner with the latest state.
+4. Permissions: sign in as `viewer@neostats.local` — write operations are rejected by the server (403), not just hidden.
 
 ## Project structure
 
 ```text
-src/app/            Next.js App Router (page, login, dashboard, error, loading, not-found)
-src/lib/api.ts      Typed API client (NEXT_PUBLIC_API_URL, token header, ApiError)
-backend/src/        Express API (routes, auth, validation, db)
-backend/db/migrations/  SQL migrations (reproducible from scratch)
-backend/scripts/    migrate.ts + seed.ts
-backend/test/       Critical business-logic tests
+src/app/            Next.js App Router (dashboard, projects, tasks, users, notifications, profile, error/loading/not-found)
+src/lib/api.ts      Typed REST client (NEXT_PUBLIC_API_URL, token header, ApiError with 409 current)
+src/lib/socket.ts   Socket.IO client singleton + subscription hook
+backend/src/        Express API (auth, permissions, validation, realtime, routes)
+backend/db/migrations/  SQL migrations (001 notes demo, 002 PM platform; reproducible from scratch)
+backend/scripts/    migrate.ts + seed.ts (4 roles, projects, tasks, comments, notifications)
+backend/test/       Permission-matrix + optimistic-locking + mention tests (node:test, no DB)
 docker-compose.yml  PostgreSQL 15
 ```
