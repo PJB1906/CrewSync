@@ -5,6 +5,10 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   reactCompiler: true,
+  experimental: {
+    // Keep agent-driven dev/build runs on a security-patched Next.js release.
+    agentUpgrade: "security",
+  },
   turbopack: {
     rules: {
       "*.css": {
