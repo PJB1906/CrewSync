@@ -88,7 +88,7 @@ export interface ActivityEntry {
 
 function getToken(): string | null {
   if (typeof window === "undefined") return null;
-  return localStorage.getItem("neostats_token");
+  return localStorage.getItem("crewsync_token");
 }
 
 export function getTokenRaw(): string | null {
@@ -96,19 +96,19 @@ export function getTokenRaw(): string | null {
 }
 
 export function setSession(token: string, user: User) {
-  localStorage.setItem("neostats_token", token);
-  localStorage.setItem("neostats_user", JSON.stringify(user));
+  localStorage.setItem("crewsync_token", token);
+  localStorage.setItem("crewsync_user", JSON.stringify(user));
 }
 
 export function clearSession() {
-  localStorage.removeItem("neostats_token");
-  localStorage.removeItem("neostats_user");
+  localStorage.removeItem("crewsync_token");
+  localStorage.removeItem("crewsync_user");
 }
 
 export function getSessionUser(): User | null {
   if (typeof window === "undefined") return null;
   try {
-    const raw = localStorage.getItem("neostats_user");
+    const raw = localStorage.getItem("crewsync_user");
     return raw ? (JSON.parse(raw) as User) : null;
   } catch {
     return null;

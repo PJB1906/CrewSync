@@ -45,7 +45,7 @@ if (process.env.NODE_ENV !== "test") {
   const httpServer = createServer(app);
   initRealtime(httpServer, FRONTEND_URL);
   httpServer.listen(PORT, () => {
-    console.log(`NeoStats API listening on http://localhost:${PORT}`);
+    console.log(`CrewSync API listening on http://localhost:${PORT}`);
   });
 }
 

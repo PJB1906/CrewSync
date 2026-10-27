@@ -46,7 +46,7 @@ describe("concurrent update guard (optimistic locking)", () => {
 
 describe("mentions extraction", () => {
   it("finds @email mentions for notifications", () => {
-    assert.deepEqual(extractMentions("hi @member@neostats.local review this"), ["member@neostats.local"]);
+    assert.deepEqual(extractMentions("hi @member@crewsync.local review this"), ["member@crewsync.local"]);
     assert.deepEqual(extractMentions("no mentions here"), []);
   });
 });

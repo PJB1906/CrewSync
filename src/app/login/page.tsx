@@ -30,10 +30,10 @@ export default function LoginPage() {
 }
 
 const demoAccounts = [
-  { label: "Admin", email: "admin@neostats.local", pass: "Admin123!" },
-  { label: "Project Manager", email: "pm@neostats.local", pass: "Pm123456!" },
-  { label: "Team Member", email: "member@neostats.local", pass: "Member123!" },
-  { label: "Viewer", email: "viewer@neostats.local", pass: "Viewer123!" },
+  { label: "Admin", email: "admin@crewsync.local", pass: "Admin123!" },
+  { label: "Project Manager", email: "pm@crewsync.local", pass: "Pm123456!" },
+  { label: "Team Member", email: "member@crewsync.local", pass: "Member123!" },
+  { label: "Viewer", email: "viewer@crewsync.local", pass: "Viewer123!" },
 ];
 
 function LoginForm() {
@@ -94,12 +94,12 @@ function LoginForm() {
     <div className="grid flex-1 lg:grid-cols-[1fr_1.05fr]">
       {/* Editorial side */}
       <aside className="relative hidden flex-col justify-between overflow-hidden bg-ink p-12 text-paper lg:flex">
-        <Link href="/" className="flex items-center gap-2" aria-label="NeoStats home">
+        <Link href="/" className="flex items-center gap-2" aria-label="CrewSync home">
           <span className="grid h-6 w-6 place-items-center bg-accent font-mono text-[11px] font-semibold text-accent-fg">
-            N
+            C
           </span>
           <span className="font-serif text-[22px] leading-none">
-            neostats<span className="text-accent">.</span>
+            CrewSync<span className="text-accent">.</span>
           </span>
         </Link>
 
@@ -123,7 +123,7 @@ function LoginForm() {
           aria-hidden
           className="pointer-events-none absolute -bottom-24 -right-16 font-serif text-[22rem] leading-none text-paper/[0.04]"
         >
-          N
+          C
         </span>
       </aside>
 
@@ -178,7 +178,7 @@ function LoginForm() {
               <input
                 type="email"
                 required
-                placeholder="name@neostats.local"
+                placeholder="name@crewsync.local"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 autoComplete="email"

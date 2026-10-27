@@ -3,7 +3,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* ------------------------------------------------------------------ */
-/*  NeoStats design tokens — "paper & ink" editorial system            */
+/*  CrewSync design tokens — "paper & ink" editorial system            */
 /*  Warm paper, near-black ink, one signal-vermilion accent.            */
 /* ------------------------------------------------------------------ */
 :root {

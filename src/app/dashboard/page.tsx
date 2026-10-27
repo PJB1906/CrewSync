@@ -39,7 +39,7 @@ export default function DashboardPage() {
   const [message, setMessage] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
-    if (typeof window !== "undefined" && !localStorage.getItem("neostats_token")) {
+    if (typeof window !== "undefined" && !localStorage.getItem("crewsync_token")) {
       setStatus("unauthorized");
       return;
     }

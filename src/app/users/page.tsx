@@ -388,7 +388,7 @@ export default function UsersPage() {
             <input
               type="email"
               required
-              placeholder="jordan@neostats.local"
+              placeholder="jordan@crewsync.local"
               value={newEmail}
               onChange={(e) => setNewEmail(e.target.value)}
               className="field h-10 text-sm"

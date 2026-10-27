@@ -1,6 +1,6 @@
-# NeoStats — Collaborative Project Management Platform
+# CrewSync — Collaborative Project Management Platform
 
-A modern, multi-user collaborative project management platform built for the **NeoStats Full Stack Engineering Hackathon**.
+CrewSync is a modern, multi-user collaborative project management platform for teams that plan, track, and ship work together.
 Features real-time state synchronization via Socket.IO, optimistic concurrency conflict guards (HTTP 409), server-authoritative role-based access control, interactive Kanban boards, activity audit logs, and data visualizations.
 
 ---
@@ -34,10 +34,10 @@ npm run --prefix backend migrate
 npm run --prefix backend seed
 
 # Seeded accounts created for immediate testing:
-# - Admin:           admin@neostats.local   / Admin123!
-# - Project Manager: pm@neostats.local      / Pm123456!
-# - Team Member:     member@neostats.local  / Member123!
-# - Viewer:          viewer@neostats.local  / Viewer123!
+# - Admin:           admin@crewsync.local   / Admin123!
+# - Project Manager: pm@crewsync.local      / Pm123456!
+# - Team Member:     member@crewsync.local  / Member123!
+# - Viewer:          viewer@crewsync.local  / Viewer123!
 
 # 5. Start Backend Server (Terminal 1) — http://localhost:4000
 npm run --prefix backend dev
@@ -53,7 +53,7 @@ npm run dev
 | File | Variable | Purpose | Default |
 |---|---|---|---|
 | `backend/.env` | `PORT` | API server port | `4000` |
-| `backend/.env` | `DATABASE_URL` | PostgreSQL connection string | `postgres://neostats:neostats@localhost:5433/neostats` |
+| `backend/.env` | `DATABASE_URL` | PostgreSQL connection string | `postgres://crewsync:crewsync@localhost:5433/crewsync` |
 | `backend/.env` | `JWT_SECRET` | Secret key for JWT signing & socket auth | `change-me-to-a-long-random-string` |
 | `backend/.env` | `JWT_EXPIRES_IN` | Token validity duration | `7d` |
 | `backend/.env` | `FRONTEND_URL` | Allowed CORS origin | `http://localhost:3000` |
@@ -81,7 +81,7 @@ npm run --prefix backend build
 
 ## 5. Application Architecture & Suggested Pages
 
-All challenge pages are fully implemented and styled:
+All pages are fully implemented and styled:
 
 | Route | Page | Description |
 |---|---|---|

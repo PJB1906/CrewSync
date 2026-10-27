@@ -1,6 +1,6 @@
 # Architecture Note & Technical Choices
 
-This document details the architectural decisions, justifications, data models, real-time sync mechanism, authorization matrix, and concurrency conflict handling for NeoStats.
+This document details the architectural decisions, justifications, data models, real-time sync mechanism, authorization matrix, and concurrency conflict handling for CrewSync.
 
 ---
 
@@ -9,7 +9,7 @@ This document details the architectural decisions, justifications, data models, 
 ### 1.1 Frontend
 - **Next.js 16 (App Router) + TypeScript**:
   - *Justification*: Provides strict type safety across APIs, nested layouts, client-side route transitions, and fast hydration.
-  - *File Structure*: Sub-routes for 100% compliance with challenge specifications:
+  - *File Structure*: Sub-routes for every core workflow:
     - `/login`, `/dashboard`, `/projects`, `/projects/:id`, `/projects/:id/tasks`, `/projects/:id/team`, `/projects/:id/activity`, `/tasks/:id`, `/users` (Admin), `/notifications`, `/profile`.
 - **Tailwind CSS v4 + Curated Dark-First Theme System**:
   - *Justification*: Eliminates style bloat, provides consistent design tokens, and enables instant toggling between sleek Linear-inspired Dark Mode (`#090d16` deep midnight slate with glassmorphism) and clean Enterprise Light Mode.

@@ -4,7 +4,7 @@
 ALTER TABLE users ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT TRUE;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT now();
 
--- Widen role check to the four hackathon roles (keep existing 'user' valid for old seeds).
+-- Widen role check to the four platform roles (keep existing 'user' valid for old seeds).
 ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check;
 ALTER TABLE users ADD CONSTRAINT users_role_check
   CHECK (role IN ('admin', 'project_manager', 'team_member', 'viewer', 'user'));

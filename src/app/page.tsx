@@ -12,28 +12,28 @@ const demoAccounts = [
   {
     role: "admin",
     name: "Ava Admin",
-    email: "admin@neostats.local",
+    email: "admin@crewsync.local",
     pass: "Admin123!",
     desc: "Manage users, create and delete projects, read the global audit trail.",
   },
   {
     role: "project_manager",
     name: "Priya Manager",
-    email: "pm@neostats.local",
+    email: "pm@crewsync.local",
     pass: "Pm123456!",
     desc: "Run projects, staff the team, assign work, archive what's finished.",
   },
   {
     role: "team_member",
     name: "Max Member",
-    email: "member@neostats.local",
+    email: "member@crewsync.local",
     pass: "Member123!",
     desc: "Work the board: create and update tasks, comment, @mention.",
   },
   {
     role: "viewer",
     name: "Vera Viewer",
-    email: "viewer@neostats.local",
+    email: "viewer@crewsync.local",
     pass: "Viewer123!",
     desc: "Read-only. The server answers every write with a 403.",
   },
@@ -127,7 +127,7 @@ export default function Home() {
             </motion.h1>
 
             <motion.p variants={item} className="mt-8 max-w-xl text-lg leading-relaxed text-mute">
-              NeoStats is a shared board for teams that edit the same tasks at the same time —
+              CrewSync is a shared board for teams that edit the same tasks at the same time —
               with live updates, version-checked saves and permissions the server actually
               enforces.
             </motion.p>
@@ -249,9 +249,9 @@ export default function Home() {
       <footer className="mt-auto border-t border-line-strong">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-5 sm:px-6 lg:px-8">
           <span className="font-serif text-xl">
-            neostats<span className="text-accent">.</span>
+            CrewSync<span className="text-accent">.</span>
           </span>
-          <span className="eyebrow">NeoStats Full Stack Engineering Hackathon · 2026</span>
+          <span className="eyebrow">Collaborative project management · 2026</span>
         </div>
       </footer>
     </div>

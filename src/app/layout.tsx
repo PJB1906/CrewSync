@@ -24,13 +24,13 @@ const instrumentSerif = Instrument_Serif({
 });
 
 export const metadata: Metadata = {
-  title: "NeoStats — Collaborative Project Management",
+  title: "CrewSync — Collaborative Project Management",
   description:
     "Real-time project management: Kanban boards, role-based access, optimistic concurrency and a full audit trail.",
 };
 
 // Applies the saved theme before first paint to avoid a flash.
-const themeScript = `try{if(localStorage.getItem("neostats_theme")==="dark"){document.documentElement.classList.add("dark")}}catch(e){}`;
+const themeScript = `try{if(localStorage.getItem("crewsync_theme")==="dark"){document.documentElement.classList.add("dark")}}catch(e){}`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

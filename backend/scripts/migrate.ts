@@ -12,7 +12,7 @@ const candidates = [
 const migrationsDir = candidates.find((p) => existsSync(p)) ?? candidates[0];
 
 const pool = new Pool({
-  connectionString: process.env.DATABASE_URL ?? "postgres://neostats:neostats@localhost:5432/neostats",
+  connectionString: process.env.DATABASE_URL ?? "postgres://crewsync:crewsync@localhost:5433/crewsync",
 });
 
 async function main() {

@@ -24,7 +24,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let saved: Theme | null = null;
     try {
-      saved = localStorage.getItem("neostats_theme") as Theme | null;
+      saved = localStorage.getItem("crewsync_theme") as Theme | null;
     } catch {}
     const initial: Theme = saved === "dark" || saved === "light" ? saved : "light";
     setTheme(initial);
@@ -36,7 +36,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     setTheme(next);
     applyTheme(next);
     try {
-      localStorage.setItem("neostats_theme", next);
+      localStorage.setItem("crewsync_theme", next);
     } catch {}
   }, [theme]);
 

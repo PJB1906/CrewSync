@@ -76,13 +76,13 @@ export function Nav() {
           <Link
             href={user ? "/dashboard" : "/"}
             className="flex items-center gap-2 self-center"
-            aria-label="NeoStats home"
+            aria-label="CrewSync home"
           >
             <span className="grid h-6 w-6 place-items-center bg-ink font-mono text-[11px] font-semibold leading-none text-paper">
-              N
+              C
             </span>
             <span className="font-serif text-[22px] leading-none tracking-tight">
-              neostats<span className="text-accent">.</span>
+              CrewSync<span className="text-accent">.</span>
             </span>
           </Link>
 

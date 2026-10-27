@@ -2,7 +2,7 @@ import { Pool } from "pg";
 
 const connectionString =
   process.env.DATABASE_URL ??
-  "postgres://neostats:neostats@localhost:5432/neostats";
+  "postgres://crewsync:crewsync@localhost:5433/crewsync";
 
 export const pool = new Pool({ connectionString });
 
