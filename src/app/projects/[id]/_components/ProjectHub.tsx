@@ -28,6 +28,7 @@ import {
   UserPlus,
   Layers,
   ChevronRight,
+  Pencil,
 } from "lucide-react";
 
 export interface ProjectHubProps {
@@ -66,6 +67,12 @@ export function ProjectHub({ projectId, defaultTab = "tasks" }: ProjectHubProps)
   const [selectedUserId, setSelectedUserId] = useState<string>("");
   const [selectedRole, setSelectedRole] = useState<"manager" | "member" | "viewer">("member");
   const [memberPending, setMemberPending] = useState(false);
+
+  // Edit project (rename / description)
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [editName, setEditName] = useState("");
+  const [editDescription, setEditDescription] = useState("");
+  const [editPending, setEditPending] = useState(false);
 
   // User project role
   const userMemberRecord = useMemo(() => {
@@ -272,6 +279,43 @@ export function ProjectHub({ projectId, defaultTab = "tasks" }: ProjectHubProps)
     }
   };
 
+  // Rename / edit project details
+  const openEditProject = () => {
+    if (!project) return;
+    setEditName(project.name);
+    setEditDescription(project.description ?? "");
+    setIsEditModalOpen(true);
+  };
+
+  const handleUpdateProject = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const name = editName.trim();
+    if (!name) return;
+
+    setEditPending(true);
+    try {
+      const res = await api.updateProject(projectId, {
+        name,
+        description: editDescription.trim(),
+      });
+      setProject(res.project);
+      setIsEditModalOpen(false);
+      addToast({
+        type: "success",
+        title: "Project Updated",
+        message: `Saved as "${res.project.name}".`,
+      });
+    } catch (err) {
+      addToast({
+        type: "error",
+        title: "Failed to update project",
+        message: err instanceof Error ? err.message : "Request failed.",
+      });
+    } finally {
+      setEditPending(false);
+    }
+  };
+
   // Filtered tasks
   const filteredTasks = useMemo(() => {
     return tasks.filter((t) => {
@@ -363,6 +407,16 @@ export function ProjectHub({ projectId, defaultTab = "tasks" }: ProjectHubProps)
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-5xl">{project.name}</h1>
             <StatusBadge status={project.status} size="md" />
+            {canManage && (
+              <button
+                onClick={openEditProject}
+                className="p-1.5 text-mute transition-colors hover:text-accent"
+                title="Rename or edit project"
+                aria-label="Rename or edit project"
+              >
+                <Pencil className="h-4 w-4" />
+              </button>
+            )}
           </div>
           <p className="mt-3 max-w-2xl text-sm leading-relaxed text-mute">
             {project.description || "No project description provided."}
@@ -385,6 +439,11 @@ export function ProjectHub({ projectId, defaultTab = "tasks" }: ProjectHubProps)
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center gap-2.5">
+          {canManage && (
+            <button onClick={openEditProject} className="btn">
+              <Pencil className="h-4 w-4" /> Edit project
+            </button>
+          )}
           {canManage && (
             <button onClick={() => setIsMemberModalOpen(true)} className="btn">
               <UserPlus className="h-4 w-4" /> Add member
@@ -874,6 +933,63 @@ export function ProjectHub({ projectId, defaultTab = "tasks" }: ProjectHubProps)
               className="px-5 py-2  bg-accent hover:bg-accent text-accent-fg text-xs font-semibold transition-all disabled:opacity-50"
             >
               {memberPending ? "Adding…" : "Add to Project"}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* ======================= EDIT PROJECT MODAL ======================= */}
+      <Modal
+        isOpen={isEditModalOpen}
+        onClose={() => setIsEditModalOpen(false)}
+        title="Edit Project"
+        description="Rename the project or update its description. All members see changes live."
+      >
+        <form onSubmit={handleUpdateProject} className="flex flex-col gap-4">
+          <div className="flex flex-col gap-1.5">
+            <label className="eyebrow" htmlFor="project-name">
+              Project Name *
+            </label>
+            <input
+              id="project-name"
+              type="text"
+              required
+              maxLength={160}
+              value={editName}
+              onChange={(e) => setEditName(e.target.value)}
+              className="field h-10 text-sm"
+            />
+            <span className="text-[11px] text-faint">{editName.trim().length}/160</span>
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <label className="eyebrow" htmlFor="project-description">
+              Description
+            </label>
+            <textarea
+              id="project-description"
+              rows={3}
+              maxLength={5000}
+              value={editDescription}
+              onChange={(e) => setEditDescription(e.target.value)}
+              className="field h-auto py-2 text-sm"
+            />
+          </div>
+
+          <div className="mt-2 flex items-center justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setIsEditModalOpen(false)}
+              className="px-4 py-2  text-xs font-semibold text-mute hover:text-ink hover:bg-ink/5 transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={editPending || !editName.trim()}
+              className="px-5 py-2  bg-accent hover:bg-accent text-accent-fg text-xs font-semibold transition-all disabled:opacity-50"
+            >
+              {editPending ? "Saving…" : "Save Changes"}
             </button>
           </div>
         </form>

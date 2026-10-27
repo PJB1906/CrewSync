@@ -31,7 +31,7 @@ export const updateUserSchema = z.object({
 });
 
 export const projectSchema = z.object({
-  name: z.string().min(1).max(160),
+  name: z.string().trim().min(1).max(160),
   description: z.string().max(5000).default(""),
   status: z.enum(["active", "archived"]).optional(),
 });
@@ -42,14 +42,14 @@ export const memberSchema = z.object({
 });
 
 export const taskCreateSchema = z.object({
-  title: z.string().min(1).max(160),
+  title: z.string().trim().min(1).max(160),
   description: z.string().max(5000).default(""),
   status: z.enum(["todo", "in_progress", "done"]).default("todo"),
   assignee_id: z.string().uuid().nullable().optional(),
 });
 
 export const taskUpdateSchema = z.object({
-  title: z.string().min(1).max(160).optional(),
+  title: z.string().trim().min(1).max(160).optional(),
   description: z.string().max(5000).optional(),
   status: z.enum(["todo", "in_progress", "done"]).optional(),
   assignee_id: z.string().uuid().nullable().optional(),
