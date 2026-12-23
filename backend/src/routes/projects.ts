@@ -4,7 +4,7 @@ import { requireAuth } from "../auth.js";
 import { memberSchema, paginationSchema, projectSchema } from "../validate.js";
 import { getProjectRole, requireProjectAccess } from "../permissions.js";
 import { logActivity, notify } from "../activity.js";
-import { emitToProject } from "../realtime.js";
+import { emitToProject, removeFromProjectRoom } from "../realtime.js";
 
 export const projectsRouter = Router();
 projectsRouter.use(requireAuth);
@@ -187,6 +187,7 @@ projectsRouter.delete("/:id/members/:userId", requireProjectAccess("members"), a
     req.params.id,
     req.params.userId,
   ]);
+  await removeFromProjectRoom(req.params.id, req.params.userId);
   await logActivity({
     userId: req.user!.id,
     projectId: req.params.id,

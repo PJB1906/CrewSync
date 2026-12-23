@@ -3,6 +3,11 @@ import bcrypt from "bcryptjs";
 import { query } from "../db.js";
 import { signToken } from "../auth.js";
 import { loginSchema, registerSchema } from "../validate.js";
+import { FailureLimiter } from "../rateLimit.js";
+
+const WINDOW_MS = 15 * 60 * 1000;
+const perAccount = new FailureLimiter(5, WINDOW_MS); // one address guessing one account
+const perAddress = new FailureLimiter(50, WINDOW_MS); // one address trying many accounts
 
 interface UserRow {
   id: string;
@@ -48,6 +53,14 @@ authRouter.post("/login", async (req, res) => {
     return;
   }
   const { email, password } = parsed.data;
+  const address = req.ip ?? "unknown";
+  const account = `${address}|${email.toLowerCase()}`;
+  if (perAccount.isBlocked(account) || perAddress.isBlocked(address)) {
+    res.status(429).json({ error: "Too many failed attempts. Try again in 15 minutes." });
+    return;
+  }
+  perAccount.record(account);
+  perAddress.record(address);
   const rows = await query<UserRow>("SELECT * FROM users WHERE email = $1", [email.toLowerCase()]);
   const user = rows[0];
   if (!user || user.is_active === false) {
@@ -59,6 +72,8 @@ authRouter.post("/login", async (req, res) => {
     res.status(401).json({ error: "Invalid email or password" });
     return;
   }
+  perAccount.clear(account);
+  perAddress.forgive(address);
   const token = signToken({ id: user.id, email: user.email, role: user.role as never });
   res.json({
     token,

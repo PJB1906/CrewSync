@@ -1,7 +1,7 @@
 import { Server } from "socket.io";
 import type { Server as HttpServer } from "node:http";
-import { verifyToken } from "./auth.js";
-import { query } from "./db.js";
+import { loadActiveUser, verifyToken } from "./auth.js";
+import { canReadProject, getProjectRole } from "./permissions.js";
 
 let io: Server | null = null;
 
@@ -10,10 +10,12 @@ export function initRealtime(httpServer: HttpServer, frontendUrl: string) {
     cors: { origin: frontendUrl },
   });
 
-  io.use((socket, next) => {
+  io.use(async (socket, next) => {
     try {
       const token = (socket.handshake.auth?.token as string) ?? "";
-      const user = verifyToken(token.replace(/^Bearer /, ""));
+      const claims = verifyToken(token.replace(/^Bearer /, ""));
+      const user = await loadActiveUser(claims.id);
+      if (!user) throw new Error("inactive");
       socket.data.user = user;
       next();
     } catch {
@@ -24,15 +26,17 @@ export function initRealtime(httpServer: HttpServer, frontendUrl: string) {
   io.on("connection", (socket) => {
     const user = socket.data.user as { id: string };
     socket.join(`user:${user.id}`);
-    socket.on("project:join", async (projectId: string) => {
+    socket.on("project:join", async (projectId: unknown) => {
       if (typeof projectId !== "string") return;
-      const rows = await query("SELECT 1 FROM project_members WHERE project_id = $1 AND user_id = $2", [
-        projectId,
-        user.id,
-      ]);
-      // Admins may join any project room; members only their own.
-      if (rows.length > 0) socket.join(`project:${projectId}`);
-      else socket.join(`project:${projectId}`);
+      try {
+        // Check the database on every join: role and membership can change.
+        const current = await loadActiveUser(user.id);
+        if (!current) return;
+        const projectRole = await getProjectRole(projectId, current.id);
+        if (canReadProject(current.role, projectRole)) socket.join(`project:${projectId}`);
+      } catch {
+        // Malformed ids and database errors leave the socket outside the room.
+      }
     });
     socket.on("project:leave", (projectId: string) => {
       socket.leave(`project:${projectId}`);
@@ -48,4 +52,16 @@ export function emitToProject(projectId: string, event: string, payload: unknown
 
 export function emitToUser(userId: string, event: string, payload: unknown) {
   io?.to(`user:${userId}`).emit(event, payload);
+}
+
+/** Stop live updates for someone removed from a project (admins keep access). */
+export async function removeFromProjectRoom(projectId: string, userId: string) {
+  const user = await loadActiveUser(userId);
+  if (user?.role === "admin") return;
+  io?.in(`user:${userId}`).socketsLeave(`project:${projectId}`);
+}
+
+/** Drop every live connection for a user whose access changed. */
+export function disconnectUser(userId: string) {
+  io?.in(`user:${userId}`).disconnectSockets(true);
 }

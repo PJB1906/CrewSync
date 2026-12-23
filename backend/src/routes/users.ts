@@ -2,6 +2,7 @@ import { Router } from "express";
 import bcrypt from "bcryptjs";
 import { query } from "../db.js";
 import { requireAdmin, requireAuth } from "../auth.js";
+import { disconnectUser } from "../realtime.js";
 import { createUserSchema, paginationSchema, updateUserSchema } from "../validate.js";
 
 const PUBLIC = "id, email, name, role, is_active, created_at";
@@ -9,7 +10,18 @@ const PUBLIC = "id, email, name, role, is_active, created_at";
 export const usersRouter = Router();
 usersRouter.use(requireAuth);
 
-usersRouter.get("/lookup", async (_req, res) => {
+usersRouter.get("/lookup", async (req, res) => {
+  // The directory exists for adding members, so only people who can do that see it.
+  if (req.user!.role !== "admin" && req.user!.role !== "project_manager") {
+    const managed = await query(
+      "SELECT 1 FROM project_members WHERE user_id = $1 AND project_role = 'manager' LIMIT 1",
+      [req.user!.id]
+    );
+    if (managed.length === 0) {
+      res.status(403).json({ error: "Forbidden" });
+      return;
+    }
+  }
   const rows = await query(
     "SELECT id, email, name, role FROM users WHERE is_active = TRUE ORDER BY name ASC"
   );
@@ -70,6 +82,9 @@ usersRouter.patch("/:id", requireAdmin, async (req, res) => {
   if (rows.length === 0) {
     res.status(404).json({ error: "User not found" });
     return;
+  }
+  if (parsed.data.is_active === false || parsed.data.role !== undefined) {
+    disconnectUser(req.params.id);
   }
   res.json({ user: rows[0] });
 });
